@@ -39,7 +39,7 @@ func FetchUserToken(publicKey string) (*UserCredentials, error) {
 	if resp.StatusCode != 200 {
 		body, _ := io.ReadAll(resp.Body)
 		fmt.Println(string(body))
-		return nil, errors.New(fmt.Sprintf("failed to auth: " + string(body)))
+		return nil, errors.New("failed to auth: " + string(body))
 	}
 	credentials := UserCredentials{}
 	err = json.NewDecoder(resp.Body).Decode(&credentials)
