@@ -1,20 +1,15 @@
 package tui
 
 import (
+	"strings"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/lipgloss/table"
 )
 
 func (m model) HeaderUpdate(msg tea.Msg) (model, tea.Cmd) {
-
-
-
-
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	if msg, ok := msg.(tea.KeyMsg); ok {
 		switch msg.String() {
-		
 		case "a":
 			return m.AboutSwitch()
 		case "p":
@@ -23,83 +18,43 @@ func (m model) HeaderUpdate(msg tea.Msg) (model, tea.Cmd) {
 			return m.SkillsSwitch()
 		case "c":
 			return m.ContactSwitch()
-		// case "f":
-		// 	return m.FaqSwitch()
-		case "m":
-			return m.MenuSwitch()
+		case "?", "m":
+			if m.page != menuPage {
+				return m.MenuSwitch()
+			}
 		case "q":
 			return m, tea.Quit
+		case "t":
+			return m.changePalette(), nil
 		}
 	}
-
 	return m, nil
 }
 
 func (m model) HeaderView() string {
-
-	bold := m.theme.TextAccent().Bold(true).Render
-	accent := m.theme.TextAccent().Render
-	base := m.theme.Base().Render
-	cursor := m.theme.Base().Background(m.theme.Brand()).Render(" ")
-
-	menu := bold("m") + base(" ☰")
-	mark := bold("t") + cursor
-	logo := bold("STT196")
-	about := accent("a") + base(" about")
-	project := accent("p") + base(" projects")
-	skills := accent("s") + base(" skills")
-	contact := accent("c") + base(" contact")
-
-	switch m.page {
-	case aboutPage:
-		about = accent("a about")
-	case projectsPage:
-		project = accent("p projects")
-	case skillsPage:
-		skills = accent("s skills")
-	case contactPage:
-		contact = accent("c contact")
+	tabs := []string{"a Overview", "p Projects", "s Skills", "c Contact"}
+	if m.widthContent < 22 {
+		tabs = []string{"a Home", "p Work", "s Skills", "c Contact"}
 	}
-
-	var tabs []string
-
-	switch m.size {
-	case small:
-		tabs = []string{
-			mark,
-		}
-	case medium:
-		tabs = []string{
-			menu,
-			logo,
-		}
-	default:
-		tabs = []string{
-			logo,
-			about,
-			project,
-			skills,
-			contact,
+	for i, p := range []page{aboutPage, projectsPage, skillsPage, contactPage} {
+		if m.page == p {
+			tabs[i] = m.theme.TextBrand().Bold(true).Underline(true).Render(tabs[i])
+		} else {
+			tabs[i] = m.theme.TextBody().Render(tabs[i])
 		}
 	}
-
-	var table = table.New().
-		Border(lipgloss.NormalBorder()).
-		BorderStyle(m.renderer.NewStyle().Foreground(m.theme.Border())).
-		Row(tabs...).
-		Width(m.widthContent).
-		StyleFunc(func(row, col int) lipgloss.Style {
-			return m.theme.Base().
-				Padding(0, 1).
-				AlignHorizontal(lipgloss.Center)
-		}).
-		Render()
-
-	return lipgloss.Place(
-		m.widthContainer,
-		lipgloss.Height(table),
-		lipgloss.Center,
-		lipgloss.Center,
-		table,
-	)
+	nav := strings.Join(tabs, "  ")
+	if m.widthContent < 46 {
+		nav = strings.Join(tabs[:2], " ") + "\n" + strings.Join(tabs[2:], " ")
+	}
+	path := "stt196@ops-console:~/" + sectionName(m.page) + "$"
+	if m.widthContent < 37 {
+		path = "~/" + sectionName(m.page) + "$"
+	}
+	if m.widthContent > 60 && !m.clock.IsZero() {
+		path += "   " + m.clock.Format("15:04:05")
+	}
+	return m.theme.Base().Width(m.widthContent).Background(m.theme.Background()).
+		BorderBottom(true).BorderStyle(lipgloss.NormalBorder()).BorderForeground(m.theme.Border()).
+		Render(m.theme.TextBrand().Bold(true).Render(path) + "\n" + nav)
 }

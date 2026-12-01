@@ -1,4 +1,14 @@
-Dockerfile
-
-# sst
-.sst
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/ssh/
+!cmd/ssh/**
+!pkg/
+!pkg/**
+**/.env*
+**/*.pem
+**/*.key
+**/id_*
+**/host_key*
+**/ssh_host_*

@@ -1,27 +1,27 @@
 [
   {
+    "name": "GitOps-Based Kubernetes Deployment with Helm & Argo CD",
+    "technologies": "Kubernetes, Helm, Argo CD, Traefik, GitOps, Docker",
+    "description": "• Deployed a full-stack application to Kubernetes with version-controlled Helm charts and automated Argo CD sync.\n• Configured Traefik Ingress for external routing and load balancing.\n• Managed application settings and credentials with Kubernetes ConfigMaps and Secrets."
+  },
+  {
+    "name": "Restaurant Menu on Cloudflare",
+    "technologies": "Cloudflare Pages, Workers, D1, Workers KV",
+    "description": "• Hosted the restaurant’s digital menu on Cloudflare Pages and ran its API on Cloudflare Workers.\n• Stored menu categories and items in Cloudflare D1 and used Workers KV to cache menu responses."
+  },
+  {
     "name": "Spring Boot & React Full-Stack Deployment with Docker",
-    "year": "2025",
-    "technologies": "Spring Boot, React, Docker, Docker Compose, Nginx, GitHub Actions, Linux",
-    "description": "• Containerized both Spring Boot backend and React frontend using multi-stage Docker builds to create optimized, production-ready images.\n • Deployed the full-stack system using Docker Compose with isolated containers and an internal Docker network for secure service communication.\n • Configured Nginx as a reverse proxy for frontend hosting and API routing to ensure stable, scalable backend access.\n • Implemented CI/CD workflow with GitHub Actions to automate builds, containerization, testing, and deployment to a Linux VPS environment.\n • Enhanced application performance and deployment reliability by reducing image size, standardizing environments, and automating repetitive tasks."
+    "technologies": "Spring Boot, React, Docker, Docker Compose, Nginx, GitHub Actions, Linux VPS",
+    "description": "• Automated tests, container builds, and deployment to a Linux VPS with GitHub Actions.\n• Built multi-stage Docker images for Spring Boot and React and ran the services on an internal Docker Compose network.\n• Configured Nginx to serve the React frontend and route API requests to Spring Boot."
   },
   {
-    "name": "Flask Web Application DevOps Pipeline",
-    "year": "2025",
-    "technologies": "Flask, GitHub Actions, Nginx, Gunicorn, Linux VPS, Bash scripting",
-    "description": "• Deployed Flask web application with automated CI/CD pipeline using GitHub Actions for continuous integration and deployment.\n • Configured Nginx reverse proxy and Gunicorn WSGI server for production hosting with load balancing and SSL termination.\n • Implemented monitoring and logging solutions for application performance tracking and issue resolution.\n • Created Bash scripts for automated deployment processes reducing manual intervention by 90%."
+    "name": "Flask Web App Deployment with CI/CD Pipeline",
+    "technologies": "Flask, GitHub Actions, Linux VPS, Nginx, Gunicorn",
+    "description": "• Used GitHub Actions to automate integration and deployment to a Linux VPS.\n• Ran Flask with Gunicorn behind an Nginx reverse proxy.\n• Managed server security settings and troubleshot production hosting issues."
   },
   {
-    "name": "Laravel Application Infrastructure & CI/CD",
-    "year": "2024",
-    "technologies": "Laravel, GitHub Actions, MySQL, Nginx, PHP-fpm, Linux administration",
-    "description": "• Designed and implemented complete DevOps pipeline for Laravel web application with automated testing and deployment.\n • Configured PHP-fpm and Nginx for optimal PHP application performance and resource management.\n • Managed MySQL database operations including backups, performance tuning, and replication setup.\n • Implemented infrastructure monitoring and alerting systems for proactive issue detection and resolution."
-  },
-  {
-    "name": "Windows Server Infrastructure Automation",
-    "year": "2024",
-    "technologies": "Windows Server 2019, PowerShell, Active Directory, Network services",
-    "description": "• Automated infrastructure setup using PowerShell scripts for user management and system configuration.\n • Configured network services including DHCP, NAT, and RAS for comprehensive infrastructure management.\n • Implemented automated user provisioning system creating 1,000+ Active Directory accounts with proper permissions.\n • Documented infrastructure procedures and created runbooks for operational continuity and knowledge transfer."
+    "name": "Laravel Web App Deployment with CI/CD Pipeline",
+    "technologies": "Laravel, GitHub Actions, Linux VPS, MySQL, Apache/Nginx",
+    "description": "• Built a GitHub Actions workflow to test Laravel changes and automate deployments.\n• Configured PHP, MySQL, and the web server on a Linux VPS."
   }
-  
 ]

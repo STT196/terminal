@@ -2,8 +2,8 @@ package tui
 
 import (
 	"context"
-	"math"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/viewport"
@@ -23,6 +23,8 @@ const (
 	contactPage
 
 	skillsPage
+	dungeonPage
+	effectPage
 )
 
 const (
@@ -48,13 +50,18 @@ type model struct {
 	widthContainer  int
 	heightContainer int
 	widthContent    int
-	heightContent   int
 	size            size
 	accessToken     string
 
 	projects []Project
 	skills   []string
 	error    *VisibleError
+	content  viewport.Model
+	frame    int
+	clock    time.Time
+	palette  int
+	slide    bool
+	local    bool
 }
 
 type VisibleError struct {
@@ -62,14 +69,17 @@ type VisibleError struct {
 }
 
 type state struct {
-	splash SplashState
 	cursor cursorState
 
-	about   aboutState
 	project projectState
-	footer  footerState
 
-	menu menuState
+	menu              menuState
+	shell             shellState
+	dungeon           dungeonState
+	contact           contactState
+	effect            string
+	returnPage        page
+	dashboardSelected int
 }
 
 type children struct {
@@ -101,19 +111,21 @@ func NewModel(
 		widthContainer:  80,
 		heightContainer: 30,
 		widthContent:    78,
-		heightContent:   25,
 		size:            large,
+		local:           clientIP == nil,
+		clock:           time.Now(),
 	}
 	return result, nil
 }
 
 func (m model) Init() tea.Cmd {
-	return m.SplashInit()
+	return tea.Batch(m.SplashInit(), clusterTick())
 }
 
 func (m model) SwitchPage(page page) model {
 	m.page = page
 	m.switched = true
+	m.slide = m.frame > 0
 	return m
 }
 
@@ -139,6 +151,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmds := []tea.Cmd{}
 
 	switch msg := msg.(type) {
+	case clusterTickMsg:
+		m.frame++
+		m.clock, m.slide = time.Time(msg), false
+		return m, clusterTick()
 	case VisibleError:
 		m.error = &msg
 	case error:
@@ -146,30 +162,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			message: msg.Error(),
 		}
 	case tea.WindowSizeMsg:
+		// SSH clients supply these dimensions. Bound the render allocation.
+		if !m.local {
+			msg.Width = min(msg.Width, 300)
+			msg.Height = min(msg.Height, 120)
+		}
 		m.viewportWidth = msg.Width
 		m.viewportHeight = msg.Height
 
+		m.widthContainer, m.heightContainer = msg.Width, msg.Height
 		switch {
 		case m.viewportWidth < 20 || m.viewportHeight < 10:
 			m.size = undersized
-			m.widthContainer = m.viewportWidth
-			m.heightContainer = m.viewportHeight
 		case m.viewportWidth < 60:
 			m.size = small
-			m.widthContainer = m.viewportWidth
-			m.heightContainer = m.viewportHeight
 		case m.viewportWidth < 90:
 			m.size = medium
-			m.widthContainer = 70
-			m.heightContainer = int(math.Min(float64(msg.Height), 35))
 		default:
 			m.size = large
-			m.widthContainer = int(math.Min(float64(m.viewportWidth-10), 100))
-			m.heightContainer = int(math.Min(float64(msg.Height), 40))
 		}
 
-		m.widthContent = m.widthContainer - 2
-		m.heightContent = m.heightContainer - lipgloss.Height(m.HeaderView()) - lipgloss.Height(m.FooterView()) - 2
+		m.widthContent = max(1, m.widthContainer-2)
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "esc":
@@ -182,6 +195,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "ctrl+c":
 			return m, tea.Quit
+		}
+		if m.state.shell.active {
+			return m.shellUpdate(msg)
+		}
+		if m.page == dungeonPage {
+			return m.dungeonUpdate(msg)
+		}
+		if m.page == effectPage {
+			return m.SwitchPage(m.state.returnPage), nil
+		}
+		if m.page != splashPage && msg.Type == tea.KeyRunes && !msg.Alt && len(msg.Runes) > 0 && (msg.Runes[0] == ':' || msg.Runes[0] == '/') {
+			m.state.shell = shellState{active: true}
+			msg.Runes = msg.Runes[1:]
+			return m.shellUpdate(msg)
 		}
 	case CursorTickMsg:
 		m, cmd := m.CursorUpdate(msg)
@@ -201,13 +228,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case contactPage:
 		m, cmd = m.ContactUpdate(msg)
 	case aboutPage:
-		m, cmd = m.AboutUpdate(msg)
-
+		m, cmd = m.dashboardUpdate(msg)
 	}
 
 	var headerCmd tea.Cmd
 	m, headerCmd = m.HeaderUpdate(msg)
 	cmds = append(cmds, headerCmd)
+
+	if m.page == aboutPage || m.page == skillsPage || m.page == contactPage {
+		m.content.Width, m.content.Height = m.widthContent, m.bodyHeight()
+		m.content.KeyMap = modifiedKeyMap
+		m.content.SetContent(m.getContent())
+		if m.switched || (m.page == contactPage && m.state.contact.reveal) {
+			m.content.GotoTop()
+			m.state.contact.reveal = false
+		} else if key, ok := msg.(tea.KeyMsg); !ok || m.page != aboutPage || !m.dashboardKeys() || (key.Type != tea.KeyUp && key.Type != tea.KeyDown) {
+			var scrollCmd tea.Cmd
+			m.content, scrollCmd = m.content.Update(msg)
+			cmds = append(cmds, scrollCmd)
+		}
+	}
 
 	if cmd != nil {
 		cmds = append(cmds, cmd)
@@ -224,38 +264,35 @@ func (m model) View() string {
 	if m.size == undersized {
 		return m.ResizeView()
 	}
+	if m.state.shell.active {
+		return m.centered(m.shellView())
+	}
 
 	switch m.page {
 	case splashPage:
 		return m.SplashView()
 	case menuPage:
 		return m.MenuView()
+	case dungeonPage:
+		return m.centered(m.dungeonView())
+	case effectPage:
+		return m.centered(m.effectView())
 	default:
 		header := m.HeaderView()
 		footer := m.FooterView()
 
-		// Get content based on current page
-		content := m.getContent()
-
-		height := m.heightContainer
-		height -= lipgloss.Height(header)
-		height -= lipgloss.Height(footer)
-
-		body := m.theme.Base().Width(m.widthContainer).Height(height).Render(content)
-		// bodyHeight := lipgloss.Height(body)
-		// if bodyHeight < height {
-		// 	body += lipgloss.NewStyle().Height(height - bodyHeight).Render(" ")
-		// }
-
-		items := []string{}
-		items = append(items, header)
-		items = append(items, body)
-		items = append(items, footer)
-
-		child := lipgloss.JoinVertical(
-			lipgloss.Left,
-			items...,
-		)
+		var content string
+		if m.page == projectsPage {
+			content = m.ProjectView()
+		} else {
+			m.content.Width, m.content.Height = m.widthContent, m.bodyHeight()
+			m.content.SetContent(m.getContent())
+			content = m.content.View()
+		}
+		if m.slide && m.size == large {
+			content = m.theme.Base().MaxWidth(m.widthContent + 1).Render(" " + strings.ReplaceAll(content, "\n", "\n "))
+		}
+		child := lipgloss.JoinVertical(lipgloss.Left, header, content, footer)
 
 		return m.renderer.Place(
 			m.viewportWidth,
@@ -268,6 +305,10 @@ func (m model) View() string {
 				Render(child),
 		)
 	}
+}
+
+func (m model) bodyHeight() int {
+	return max(1, m.heightContainer-lipgloss.Height(m.HeaderView())-lipgloss.Height(m.FooterView()))
 }
 
 func (m model) getContent() string {

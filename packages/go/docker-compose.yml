@@ -1,20 +1,30 @@
-version: '3.8'
-
 services:
-  terminal-ssh:
-    image: terminal-ssh:latest
-    container_name: terminal-ssh
+  terminal-portfolio:
+    image: ${PORTFOLIO_IMAGE:-terminal-portfolio:latest}
+    pull_policy: never
+    container_name: ${PORTFOLIO_CONTAINER_NAME:-terminal-portfolio}
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
     environment:
       SSH_PORT: "2222"
-      HTTP_PORT: "8000"
+      SSH_HOST_KEY_FILE: /run/portfolio-host-key
     ports:
-      - "22:2222"
+      - "${PORTFOLIO_BIND_IP:-127.0.0.1}:${PORTFOLIO_PORT:-2222}:2222"
     volumes:
-      - ./data:/data
-    networks:
-      - terminal-net
-
-networks:
-  terminal-net:
-    driver: bridge
+      - type: bind
+        source: ${PORTFOLIO_HOST_KEY:-./ssh_host_ed25519_key}
+        target: /run/portfolio-host-key
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

@@ -26,15 +26,15 @@ func BasicTheme(renderer *lipgloss.Renderer, highlight *string) Theme {
 		renderer: renderer,
 	}
 
-	base.background = lipgloss.AdaptiveColor{Dark: "#000000", Light: "#FBFCFD"}
-	base.border = lipgloss.AdaptiveColor{Dark: "#3A3F42", Light: "#D7DBDF"}
-	base.body = lipgloss.AdaptiveColor{Dark: "#889096", Light: "#889096"}
+	base.background = lipgloss.AdaptiveColor{Dark: "#20262C", Light: "#EDF2F4"}
+	base.border = lipgloss.AdaptiveColor{Dark: "#597D82", Light: "#78959B"}
+	base.body = lipgloss.AdaptiveColor{Dark: "#C0CAD1", Light: "#3A4650"}
 	base.accent = lipgloss.AdaptiveColor{Dark: "#FFFFFF", Light: "#11181C"}
-	base.brand = lipgloss.Color("#39ff14")
+	base.brand = lipgloss.AdaptiveColor{Dark: "#86EFAC", Light: "#17613D"}
 	if highlight != nil {
 		base.highlight = lipgloss.Color(*highlight)
 	} else {
-		base.highlight = base.brand
+		base.highlight = lipgloss.AdaptiveColor{Dark: "#F6CC7A", Light: "#794B09"}
 	}
 	base.error = lipgloss.Color("203")
 
@@ -42,6 +42,19 @@ func BasicTheme(renderer *lipgloss.Renderer, highlight *string) Theme {
 	base.form = HuhTheme(base)
 
 	return base
+}
+
+// Palette changes the console accents while keeping body text readable.
+func (b Theme) Palette(name string) Theme {
+	b = BasicTheme(b.renderer, nil)
+	switch name {
+	case "amber":
+		b.brand = b.highlight
+		b.border = lipgloss.AdaptiveColor{Dark: "#8C744A", Light: "#8B7348"}
+	case "mono":
+		b.brand, b.highlight, b.border = b.accent, b.accent, b.body
+	}
+	return b
 }
 
 func HuhTheme(theme Theme) *huh.Theme {

@@ -5,16 +5,14 @@ package main
 
 import (
 	"context"
-	"crypto/md5"
-	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
-	"github.com/google/uuid"
 	"github.com/muesli/termenv"
 
 	"github.com/terminaldotshop/terminal/go/pkg/tui"
@@ -25,9 +23,7 @@ import (
 	"github.com/charmbracelet/wish"
 	"github.com/charmbracelet/wish/activeterm"
 	"github.com/charmbracelet/wish/bubbletea"
-	"github.com/charmbracelet/wish/logging"
 	"github.com/charmbracelet/wish/recover"
-	gossh "golang.org/x/crypto/ssh"
 )
 
 type PasswordState int
@@ -52,34 +48,47 @@ func main() {
 		sshPort = "2222"
 	}
 
-	hostKeyPEM := []byte(os.Getenv("SSH_HOST_KEY"))
-	if len(hostKeyPEM) == 0 {
-		log.Fatal("SSH_HOST_KEY must contain a dedicated SSH host key")
+	hostKey := wish.WithHostKeyPEM([]byte(os.Getenv("SSH_HOST_KEY")))
+	if path := os.Getenv("SSH_HOST_KEY_FILE"); path != "" {
+		hostKey = ssh.HostKeyFile(path)
+	} else if os.Getenv("SSH_HOST_KEY") == "" {
+		log.Fatal("Configure SSH_HOST_KEY_FILE or SSH_HOST_KEY for the portfolio")
 	}
 
+	connections := make(chan struct{}, 16)
+	sessions := make(chan struct{}, 16)
 	s, err := wish.NewServer(
 		wish.WithAddress(net.JoinHostPort("0.0.0.0", sshPort)),
-		wish.WithHostKeyPEM(hostKeyPEM),
+		hostKey,
+		wish.WithIdleTimeout(90*time.Second),
+		wish.WithMaxTimeout(15*time.Minute),
+		ssh.WrapConn(func(ctx ssh.Context, conn net.Conn) net.Conn {
+			select {
+			case connections <- struct{}{}:
+				context.AfterFunc(ctx, func() { <-connections })
+				return conn
+			default:
+				return nil
+			}
+		}),
+		// Public guest access is intentional: sessions expose only the portfolio.
+		// No authentication hooks, forwarding handlers, or subsystems are installed.
 		wish.WithMiddleware(
 			recover.Middleware(
 				bubbletea.Middleware(teaHandler),
 				activeterm.Middleware(), // Bubble Tea apps usually require a PTY.
-				logging.Middleware(),
+				func(next ssh.Handler) ssh.Handler {
+					return func(session ssh.Session) {
+						select {
+						case sessions <- struct{}{}:
+							defer func() { <-sessions }()
+							next(session)
+						default:
+							wish.Fatalln(session, "Portfolio busy; try again shortly.")
+						}
+					}
+				},
 			),
-		),
-		wish.WithPublicKeyAuth(func(ctx ssh.Context, key ssh.PublicKey) bool {
-			hash := md5.Sum(key.Marshal())
-			fingerprint := hex.EncodeToString(hash[:])
-			ctx.SetValue("fingerprint", fingerprint)
-			ctx.SetValue("anonymous", false)
-			return true
-		}),
-		wish.WithKeyboardInteractiveAuth(
-			func(ctx ssh.Context, challenger gossh.KeyboardInteractiveChallenge) bool {
-				ctx.SetValue("fingerprint", uuid.NewString())
-				ctx.SetValue("anonymous", true)
-				return true
-			},
 		),
 	)
 	if err != nil {
@@ -95,7 +104,11 @@ func main() {
 	}()
 
 	<-ctx.Done()
-	s.Shutdown(ctx)
+	shutdownCtx, stop := context.WithTimeout(context.Background(), 2*time.Second)
+	defer stop()
+	if err := s.Shutdown(shutdownCtx); err != nil {
+		_ = s.Close()
+	}
 	slog.Info("Shutting down server")
 }
 
@@ -125,22 +138,17 @@ func teaHandler(s ssh.Session) (tea.Model, []tea.ProgramOption) {
 		Session: s,
 	}
 	renderer := bubbletea.MakeRenderer(sessionBridge)
-	fingerprint := s.Context().Value("fingerprint").(string)
-	anonymous := s.Context().Value("anonymous").(bool)
 	command := s.Command()
-	slog.Info("got fingerprint", "fingerprint", fingerprint)
-	slog.Info("got command", "command", command)
 
 	// Get client IP address from the SSH session
 	clientAddr := s.RemoteAddr().String()
 	host, _, _ := net.SplitHostPort(clientAddr)
-	slog.Info("client connected", "ip", host)
 
 	if pty.Term == "xterm-ghostty" {
 		renderer.SetColorProfile(termenv.TrueColor)
 	}
 
-	model, err := tui.NewModel(renderer, fingerprint, anonymous, &host, command)
+	model, err := tui.NewModel(renderer, "", true, &host, command)
 	if err != nil {
 		return nil, []tea.ProgramOption{}
 	}

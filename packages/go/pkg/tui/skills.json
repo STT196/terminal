@@ -1,11 +1,6 @@
 [
-  "Docker",
-  "Kubernetes",
-  "AWS",
-  "Terraform",
-  "GitHub Actions",
-  "Jenkins",
-  "Nginx",
-  "MySQL",
-  "Bash"
+  "Containers and GitOps: Docker · Docker Compose · Kubernetes · Helm · Argo CD · Traefik",
+  "CI/CD and infrastructure automation: GitHub Actions · Terraform · Shell scripting · PowerShell",
+  "Cloud and Linux: AWS · Ubuntu · Debian · DNS zone management · Server hardening",
+  "Web hosting: Nginx · Apache · Gunicorn · MySQL · cPanel / WHM · Plesk"
 ]

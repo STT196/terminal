@@ -3,7 +3,6 @@ package tui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/lipgloss/table"
 )
 
 type menuState struct {
@@ -12,89 +11,28 @@ type menuState struct {
 
 func (m model) MenuSwitch() (model, tea.Cmd) {
 	m.state.menu.lastPage = m.page
-	m = m.SwitchPage(menuPage)
-	return m, nil
+	return m.SwitchPage(menuPage), nil
 }
 
 func (m model) MenuUpdate(msg tea.Msg) (model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch msg.String() {
-		case "s":
-			return m.AboutSwitch()
-		case "p":
-			return m.ProjectSwitch()
-		case "esc":
-			switch m.state.menu.lastPage {
-			// case aboutPage:
-			// 	return m.AboutSwitch()
-			// case faqPage:
-			// 	return m.FaqSwitch()
-			case projectsPage:
-				return m.ProjectSwitch()
-			// case paymentPage:
-			// 	return m.PaymentSwitch()
-			// case cartPage:
-			// 	return m.CartSwitch()
-			default:
-				return m.AboutSwitch()
-			}
-		}
+	if msg, ok := msg.(tea.KeyMsg); ok && msg.Type == tea.KeyEsc {
+		return m.SwitchPage(m.state.menu.lastPage), nil
 	}
-
 	return m, nil
 }
 
 func (m model) MenuView() string {
-	base := m.theme.Base().Render
-	bold := m.theme.TextAccent().Bold(true).Render
-
-	menu :=
-		table.New().
-			Border(lipgloss.HiddenBorder()).
-			Row(bold("a"), base("about")).
-			Row(bold("p"), base("projects")).
-			// Row(bold("f"), base("faq")).
-			Row(bold("s"), base("skills")).
-			Row(bold("c"), base("contact")).
-			Row("").
-			StyleFunc(func(row, col int) lipgloss.Style {
-				return m.theme.Base().
-					Padding(0, 1).
-					AlignHorizontal(lipgloss.Left)
-			})
-
-	for _, cmd := range m.state.footer.commands {
-		if cmd.key == "a" ||
-			cmd.key == "p" ||
-			cmd.key == "s" ||
-			cmd.key == "c" {
-			continue
-		}
-
-		menu.Row(bold(cmd.key), base(cmd.value))
-	}
-
-	modal := m.theme.Base().
-		Padding(1).
-		Border(lipgloss.NormalBorder(), true, false).
-		BorderForeground(m.theme.Border()).
-		Render
-
-	return lipgloss.Place(
-		m.viewportWidth,
-		m.viewportHeight,
-		lipgloss.Center,
-		lipgloss.Center,
-		lipgloss.JoinVertical(
-			lipgloss.Center,
-			m.LogoView(),
-			modal(menu.Render()),
-			m.theme.TextAccent().
-				Width(m.widthContent).
-				Padding(0, 1).
-				AlignHorizontal(lipgloss.Center).
-				Render("press esc to close"),
-		),
-	)
+	keys := m.theme.TextHighlight().Bold(true).Render
+	return m.renderer.Place(m.viewportWidth, m.viewportHeight, lipgloss.Center, lipgloss.Center,
+		lipgloss.JoinVertical(lipgloss.Left,
+			m.theme.TextBrand().Bold(true).Render("KEYBOARD SHORTCUTS"), "",
+			keys("a/p/s/c")+"  Switch tabs",
+			keys(": or /")+"  Commands",
+			keys("t")+"       Theme",
+			keys("↑/↓")+"   Navigate",
+			keys("Enter")+" Open project",
+			keys("PgUp/PgDn")+" Scroll",
+			keys("Esc")+"   Back",
+			keys("q")+"     Quit",
+		))
 }
